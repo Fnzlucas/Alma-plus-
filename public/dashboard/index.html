@@ -4324,26 +4324,9 @@ GÉNÈRE EXACTEMENT ce JSON (rien d'autre, pas de markdown) :
 (async function() {
   const sb = _sb;
 
-  // BYPASS TOTAL — affichage direct sans auth
-  localStorage.setItem('alma_plan', 'pro');
-  document.getElementById('auth-loading').style.display = 'none';
-  document.getElementById('app-root').style.display = 'flex';
-  try { updateQuotaUI(); } catch(e) {}
-  try { loadState(); } catch(e) {}
-  try { refreshAll(); } catch(e) {}
-  try { goPage('dashboard', document.getElementById('nav-dashboard')); } catch(e) {}
-  return;
-
-  // DEV BYPASS — accès direct via ?dev=true
+  // Comptes avec accès gratuit complet (plan agence), sans abonnement
+  const FREE_ACCESS_EMAILS = ['huntlist.free@outlook.fr'];
   const urlParams = new URLSearchParams(window.location.search);
-  if (urlParams.get('dev') === 'true') {
-    localStorage.setItem('alma_plan', 'pro');
-    document.getElementById('auth-loading').style.display = 'none';
-    document.getElementById('app-root').style.display = 'flex';
-    updateQuotaUI();
-    loadState();
-    return;
-  }
   const paymentStatus = urlParams.get('payment');
   const paymentPlan = urlParams.get('plan');
   if (paymentStatus === 'success' && paymentPlan) {
@@ -4380,7 +4363,9 @@ GÉNÈRE EXACTEMENT ce JSON (rien d'autre, pas de markdown) :
     .eq('id', session.user.id)
     .maybeSingle();
 
-  const plan = profile?.plan;
+  const isFreeAccess = FREE_ACCESS_EMAILS.includes((session.user.email || '').toLowerCase());
+  const plan = isFreeAccess ? 'agency' : profile?.plan;
+  if (isFreeAccess) localStorage.setItem('alma_plan', 'agency');
 
   if (!plan || plan === 'free' || plan === 'null') {
     const localPlan = localStorage.getItem('alma_plan');
@@ -4400,7 +4385,10 @@ GÉNÈRE EXACTEMENT ce JSON (rien d'autre, pas de markdown) :
     setTimeout(() => showToast('✓ Abonnement ' + paymentPlan + ' activé — bienvenue !'), 300);
   }
 
-  updateQuotaUI();
+  try { updateQuotaUI(); } catch(e) {}
+  try { loadState(); } catch(e) {}
+  try { refreshAll(); } catch(e) {}
+  try { goPage('dashboard', document.getElementById('nav-dashboard')); } catch(e) {}
 })();
 
 
