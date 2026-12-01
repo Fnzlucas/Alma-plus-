@@ -226,6 +226,13 @@ export default async function handler(req, res) {
     out.https = home.url.startsWith('https://');
     if (home.status >= 400) return res.status(200).json({ ...out, error: `Le site répond avec une erreur ${home.status}` });
     out.guess = guess(home.body);
+    if (!out.guess.ville) {
+      // la ville est souvent seulement sur la page contact
+      const c = (home.body.match(/href\s*=\s*["']([^"']*contact[^"']*)["']/i) || [])[1];
+      if (c) { try { const cp = await get(new URL(c, home.url).href, { timeout: 6000 }); const g2 = guess(cp.body); if (g2.ville) { out.guess.ville = g2.ville; out.guess.cp = g2.cp; } } catch {} }
+    }
+    if (!out.guess.ville) { const m = out.guess.act.match(/\b([a-zà-ÿ][a-zà-ÿ\-]{3,})$/i); /* dernier mot du titre, souvent la ville */ if (m && /\(\d{2}\)/.test(home.body.slice(0, 5000))) out.guess.ville = m[1][0].toUpperCase() + m[1].slice(1); }
+    if (out.guess.ville) { const v = norm(out.guess.ville); out.guess.act = out.guess.act.split(' ').filter(w => !v.split(/[\s\-]/).includes(norm(w))).join(' '); }
     if (!ville) ville = out.guess.ville;
     out.villeUsed = ville;
     const homeP = parse(home.body, home.url, ville);
