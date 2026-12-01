@@ -311,7 +311,7 @@ var currentStep = 1
 // Récupérer l'URL de redirect depuis les params
 function getRedirect() {
   var params = new URLSearchParams(window.location.search)
-  return params.get('redirect') || '/pricing'
+  return params.get('redirect') || '/dashboard'
 }
 
 function setTab(i) {
