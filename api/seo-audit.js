@@ -146,6 +146,44 @@ function parse(html, pageUrl, ville) {
   };
 }
 
+function guess(html) {
+  const head = html.slice(0, 200000);
+  let nom = '', ville = '', cp = '';
+  for (const m of html.matchAll(/<script[^>]*application\/ld\+json[^>]*>([\s\S]*?)<\/script>/gi)) {
+    try {
+      const walk = o => { if (!o || typeof o !== 'object') return; if (Array.isArray(o)) return o.forEach(walk);
+        const t = [].concat(o['@type'] || []).join(' ');
+        if (!nom && o.name && t && !/WebSite|WebPage|Breadcrumb|ImageObject|Person|ListItem|Offer|Product|Article|SearchAction|Review|Rating|Place|PostalAddress|SiteNavigation|Video|FAQ|Question|Answer|Event|Car|Vehicle/i.test(t)) nom = String(o.name);
+        const a = o.address; if (a && typeof a === 'object' && !ville) { const x = Array.isArray(a) ? a[0] : a; if (x && x.addressLocality) { ville = String(x.addressLocality); cp = String(x.postalCode || ''); } }
+        Object.values(o).forEach(v => typeof v === 'object' && walk(v)); };
+      walk(JSON.parse(m[1].trim()));
+    } catch {}
+  }
+  const title = dec((head.match(/<title[^>]*>([\s\S]*?)<\/title>/i) || [])[1] || '');
+  if (!nom) nom = meta(head, 'og:site_name') || '';
+  const parts = title.split(/\s[|\-–—:•·]\s|\s\|\s?|\s-\s/).map(x => x.trim()).filter(Boolean);
+  if (!nom && parts.length) nom = parts.length > 1 ? parts.reduce((a, b) => a.length <= b.length ? a : b) : parts[0];
+  if (!ville) {
+    const m = text(html).match(/\b(\d{5})\s+((?:(?:[A-ZÀ-Ý][A-Za-zÀ-ÿ'’]*|sur|en|de|du|la|le|les|lès|lez|d'|l')[\s\-]?){1,5})/);
+    if (m) {
+      const ws = [];
+      for (const w of m[2].trim().split(/(?<=[\s\-])/)) { if (/^(France|T[ée]l|Tel|Email|Mail|Horaires|Ouvert|Lundi|Mardi|Contact|SIRET|RCS|Fax|Port|Mob)/i.test(w.trim())) break; ws.push(w); }
+      ville = ws.join('').replace(/[\s\-]+(sur|en|de|du|la|le|les|lès|lez)?$/i, '').trim(); cp = m[1];
+    }
+  }
+  if (/^(accueil|home|bienvenue|index|page d'accueil)$/i.test(nom.trim())) nom = '';
+  if (nom && nom === nom.toUpperCase()) nom = nom.toLowerCase().replace(/(^|[\s\-'])\p{L}/gu, c => c.toUpperCase());
+  ville = ville.replace(/\s*cedex.*$/i, '').trim();
+  ville = ville && ville === ville.toUpperCase() ? ville.toLowerCase().replace(/(^|[\s\-'])\p{L}/gu, c => c.toUpperCase()) : ville;
+  // activité : ce qui reste du titre sans le nom, la ville ni le code postal
+  const n = norm(nom), v = norm(ville);
+  let act = parts.filter(p => norm(p) !== n).join(' ') || meta(head, 'description') || '';
+  act = act.replace(/\(\d{2,5}\)|\b\d{5}\b/g, ' ');
+  let words = act.split(/\s+/).filter(w => w && !n.split(' ').includes(norm(w)) && norm(w) !== v && !v.split(/[\s\-]/).includes(norm(w)) && !/^(a|à|au|en|de|du|des|la|le|les|et|sur|pour|votre|vos|nos|bienvenue|accueil|site|officiel|the|and)$/i.test(w));
+  act = words.slice(0, 4).join(' ').replace(/[,.;:!]+$/, '').toLowerCase();
+  return { nom: nom.slice(0, 60), ville: ville.slice(0, 40), cp, act: act.slice(0, 50) };
+}
+
 function detect(html, headers) {
   const h = html.slice(0, 400000);
   const cms = /wp-content|wp-includes/i.test(h) ? 'WordPress' : /static\.wixstatic|wix\.com/i.test(h) ? 'Wix' : /cdn\.shopify|Shopify\.theme/i.test(h) ? 'Shopify'
@@ -175,7 +213,7 @@ export default async function handler(req, res) {
   if (req.method === 'OPTIONS') return res.status(200).end();
   const q = req.query || {};
   let raw = String(q.url || '').trim();
-  const ville = String(q.ville || '').slice(0, 80);
+  let ville = String(q.ville || '').slice(0, 80);
   if (!raw) return res.status(400).json({ error: 'Adresse du site manquante' });
   if (!/^https?:\/\//i.test(raw)) raw = 'https://' + raw;
 
@@ -187,6 +225,9 @@ export default async function handler(req, res) {
     out.finalUrl = home.url; out.status = home.status; out.redirects = home.chain; out.ttfb = home.ttfb; out.htmlBytes = home.bytes; out.loadMs = home.ms;
     out.https = home.url.startsWith('https://');
     if (home.status >= 400) return res.status(200).json({ ...out, error: `Le site répond avec une erreur ${home.status}` });
+    out.guess = guess(home.body);
+    if (!ville) ville = out.guess.ville;
+    out.villeUsed = ville;
     const homeP = parse(home.body, home.url, ville);
     out.tech = detect(home.body, home.headers);
     const origin = new URL(home.url).origin;

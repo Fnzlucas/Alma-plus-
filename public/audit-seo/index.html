@@ -56,8 +56,19 @@ legend{padding:0 8px;font:700 15px Sora,sans-serif}
 .prog li.ok::before{background:var(--green)}.prog li.ko::before{background:var(--red)}
 @keyframes pulse{50%{opacity:.3}}
 .err{color:var(--red);font-weight:600}
-details.set{margin-top:16px;font-size:14px;color:var(--mute)}
-details.set summary{cursor:pointer;font-weight:600}
+.hero{max-width:900px;margin:clamp(30px,8vh,90px) auto 0;text-align:center}
+.hero h1{margin:0 auto;font-size:clamp(34px,5.4vw,60px)}
+.hero .lead{margin:14px auto 26px}
+.bar{display:flex;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:8px;box-shadow:0 20px 60px rgba(5,8,25,.45),0 0 0 6px rgba(91,59,245,.14)}
+.bar input{border:0;background:transparent;font-size:clamp(17px,2vw,20px);min-height:56px;padding:0 22px;flex:1}
+.bar input:focus-visible{outline:none}.bar:focus-within{border-color:var(--vio2)}
+.bar button{min-height:56px;padding:0 26px;font-size:16px;flex:none}
+.hero .prog{max-width:420px;margin:18px auto 0;text-align:left}
+.hero #msg{min-height:20px;margin-top:12px}
+details.more{margin-top:30px;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:22px;padding:6px 18px 16px}
+details.more summary{cursor:pointer;font-weight:600;padding:12px 0;color:var(--mute);min-height:44px}
+details.more[open] summary{color:var(--ink)}
+@media(max-width:600px){.bar{flex-direction:column;border-radius:24px}.bar button{width:100%}}
 /* rapport */
 .legal-top{background:var(--panel);border-bottom:1px solid var(--line);color:var(--vio2);font-size:13px;font-weight:600;padding:8px max(5vw,16px)}
 .lead{color:var(--mute);font-size:17px;margin-top:14px}.lead b{color:var(--ink)}
@@ -181,16 +192,22 @@ dialog::backdrop{background:rgba(5,8,20,.7)}
 </header>
 
 <section class="band" id="form">
- <div class="wrap card">
-  <div class="card-h"><span class="tag">Nouvel audit</span><h2>Qui est-ce qu'on audite ?</h2>
-  <p class="intro">L'outil lit le site tout seul (titres, textes, téléphone, données Google, vitesse, plan du site). Les infos Google Maps se remplissent avec le client pendant le rendez-vous : elles peuvent être changées après l'analyse.</p></div>
-  <form id="f" autocomplete="off">
+ <div class="wrap">
+  <div class="hero">
+   <h1>Quel site on audite ?</h1>
+   <p class="lead">Collez l'adresse du site : l'outil trouve le nom, la ville et l'activité, lit les pages et sort l'audit avec le simulateur.</p>
+   <form id="f" autocomplete="off">
+    <div class="bar"><input id="i-url" placeholder="www.exemple.fr" inputmode="url" aria-label="Adresse du site" autofocus><button class="pri" id="bGo" type="submit">Lancer l'audit</button></div>
+    <p class="hint" id="msg"></p>
+    <ul class="prog" id="prog"></ul>
+    <details class="more" id="more"><summary>Infos du rendez-vous (optionnel, modifiables après l'audit)</summary>
+   <fieldset><legend>Le commerce</legend>
+   <p class="hint" style="margin:0 0 10px">Laissez vide : l'outil les devine depuis le site. Pour un commerçant sans site, remplissez au moins le nom.</p>
    <div class="fgrid">
-    <label class="f w2">Site internet<input id="i-url" placeholder="exemple.fr (vide s'il n'a pas de site)" inputmode="url"></label>
-    <label class="f w2">Nom du commerce<input id="i-nom" placeholder="Plomberie Martin" required></label>
-    <label class="f w2">Activité (ce que tapent les clients)<input id="i-act" placeholder="plombier" required></label>
-    <label class="f w2">Ville<input id="i-ville" placeholder="Carpentras" required></label>
-   </div>
+    <label class="f w2">Nom du commerce<input id="i-nom" placeholder="trouvé sur le site"></label>
+    <label class="f">Activité (ce que tapent les clients)<input id="i-act" placeholder="ex. plombier"></label>
+    <label class="f">Ville<input id="i-ville" placeholder="trouvée sur le site"></label>
+   </div></fieldset>
    <fieldset><legend>Google Maps (pendant le rendez-vous)</legend>
     <div class="fgrid">
      <label class="f">Note Google<input id="i-note" type="number" step="0.1" min="0" max="5" placeholder="4,6"></label>
@@ -210,13 +227,14 @@ dialog::backdrop{background:rgba(5,8,20,.7)}
      <label class="f">Montrer l'offre Alma<select id="i-offre"><option value="1">Oui</option><option value="0">Non</option></select></label>
     </div>
    </fieldset>
-   <div class="go"><button class="pri" id="bGo" type="submit">Lancer l'audit</button><button type="button" id="bUpd" class="hidden">Mettre à jour le rapport</button><span id="msg" class="hint"></span></div>
-   <ul class="prog" id="prog"></ul>
-   <details class="set"><summary>Vitesse mesurée par Google (optionnel)</summary>
-    <p class="hint">Sans clé, l'outil estime la vitesse lui-même. Avec une clé PageSpeed gratuite (console.cloud.google.com, « PageSpeed Insights API », sans carte bancaire), il ajoute le vrai score mobile de Google. La clé reste dans ce navigateur.</p>
+   <fieldset><legend>Vitesse mesurée par Google</legend>
+    <p class="hint" style="margin:0 0 10px">Sans clé, l'outil estime la vitesse lui-même. Avec une clé PageSpeed gratuite (console.cloud.google.com, « PageSpeed Insights API », sans carte bancaire), il ajoute le vrai score mobile de Google. La clé reste dans ce navigateur.</p>
     <label class="f">Clé PageSpeed<input id="i-key" placeholder="AIza…"></label>
-   </details>
-  </form>
+   </fieldset>
+   <div class="go"><button type="button" id="bUpd" class="pri hidden">Mettre à jour le rapport</button></div>
+    </details>
+   </form>
+  </div>
  </div>
 </section>
 
@@ -251,6 +269,7 @@ async function psi(url,key){
 $('f').addEventListener('submit',async e=>{
   e.preventDefault();
   const inp=readIn();const key=$('i-key').value.trim();
+  if(!inp.url&&!inp.nom){$('msg').innerHTML='<span class="err">Collez l\'adresse du site</span>, ou ouvrez les infos du rendez-vous pour un commerce sans site.';$('i-url').focus();return}
   try{localStorage.setItem('alma-psi-key',key)}catch{}
   $('bGo').disabled=true;$('msg').textContent='';
   $('prog').innerHTML=(inp.url?steps.slice(0,key?4:3):['Pas de site : audit sur la présence Google']).map(s=>`<li>${s}</li>`).join('');
@@ -263,6 +282,10 @@ $('f').addEventListener('submit',async e=>{
     [0,1,2].forEach(i=>prog(i,data.error?'ko':'ok'));
     if(data.error){$('msg').innerHTML=`<span class="err">${esc(data.error)}</span>. Vérifiez l'adresse, ou videz le champ pour un audit sans site.`;$('bGo').disabled=false;return}
     if(key){$('msg').textContent='Google mesure la vitesse (jusqu\'à une minute)…';ps=await P;prog(3,ps?'ok':'ko');$('msg').textContent=ps?'':'Mesure Google indisponible : vitesse estimée par l\'outil.'}
+    const g=data.guess||{};const host=new URL(data.finalUrl).hostname.replace(/^www\./,'').split('.')[0];
+    if(!inp.nom)inp.nom=g.nom||host.replace(/[-_]/g,' ').replace(/(^|\s)\p{L}/gu,c=>c.toUpperCase());
+    if(!inp.ville)inp.ville=g.ville||'';
+    if(!inp.act)inp.act=g.act||'';
   }else prog(0,'ok');
   $('bGo').disabled=false;
   cur={id:Date.now(),date:new Date().toISOString(),inp,data,psi:ps};
@@ -423,7 +446,7 @@ function show(){
   <div class="legal-top">Document confidentiel, propriété d'Alma Company. Remis à ${esc(nom)} pour consultation : toute réutilisation, copie ou mise en œuvre sans Alma Company est interdite.</div>
   <section class="band" style="padding-top:clamp(26px,4vw,52px)"><div class="wrap">
    <span class="tag">Audit SEO local · ${esc(date)}</span>
-   <h1>${esc(nom)} : ce qui vous empêche de sortir sur « ${esc(act)} ${esc(ville)} »</h1>
+   <h1>${esc(nom)} : ce qui vous empêche de sortir sur « ${esc([inp.act,inp.ville].filter(Boolean).join(' ')||'Google')} »</h1>
    <p class="lead">Nous avons analysé ${hasSite?`<b>${pages} pages</b> de ${esc(new URL(d.finalUrl).hostname)}, `:''}votre présence sur Google Maps et vos avis. Score actuel : <b>${base.global}/100</b>. En activant les leviers ci-dessous, il peut monter à <b>${full.global}/100</b>.</p>
    <div class="sum">
     <div><b>Ce qui bloque</b><ul>${blk.length?blk.map(x=>`<li>${esc(x.t)}</li>`).join(''):'<li>Aucun point bloquant</li>'}</ul></div>
@@ -507,7 +530,7 @@ function show(){
   cleanup.push(()=>clearTimeout(timer));
   $('filt').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;[...$('filt').children].forEach(x=>x.classList.toggle('on',x===b));document.querySelectorAll('.audit tbody tr').forEach(tr=>tr.classList.toggle('hidden',!!b.dataset.f&&tr.dataset.s!==b.dataset.f))});
   setTimeout(render,60);
-  const onScroll=()=>{const c=$('cluster').getBoundingClientRect(),l=$('levers').getBoundingClientRect();$('mini').classList.toggle('show',c.bottom<0&&l.bottom>60)};
+  const onScroll=()=>{if(!$('cluster'))return;const c=$('cluster').getBoundingClientRect(),l=$('levers').getBoundingClientRect();$('mini').classList.toggle('show',c.bottom<0&&l.bottom>60)};
   addEventListener('scroll',onScroll,{passive:true});cleanup.push(()=>removeEventListener('scroll',onScroll));
   // affichage
   $('form').classList.add('hidden');$('rapport').classList.remove('hidden');
@@ -515,8 +538,8 @@ function show(){
   writeIn(cur.inp);scrollTo({top:0});
 }
 /* ---------- barre d'outils ---------- */
-$('bEdit').addEventListener('click',()=>{$('form').classList.toggle('hidden');if(!$('form').classList.contains('hidden'))$('form').scrollIntoView()});
-$('bNew').addEventListener('click',()=>{cur=null;$('f').reset();$('prog').innerHTML='';$('msg').textContent='';$('rapport').classList.add('hidden');$('rapport').innerHTML='';$('mini').classList.remove('show');['bNew','bEdit','bPrint','bUpd'].forEach(b=>$(b).classList.add('hidden'));$('form').classList.remove('hidden');try{$('i-key').value=localStorage.getItem('alma-psi-key')||''}catch{}});
+$('bEdit').addEventListener('click',()=>{$('more').open=true;$('form').classList.toggle('hidden');if(!$('form').classList.contains('hidden'))$('form').scrollIntoView()});
+$('bNew').addEventListener('click',()=>{cleanup.forEach(f=>f());cleanup=[];cur=null;$('more').open=false;$('f').reset();$('prog').innerHTML='';$('msg').textContent='';$('rapport').classList.add('hidden');$('rapport').innerHTML='';$('mini').classList.remove('show');['bNew','bEdit','bPrint','bUpd'].forEach(b=>$(b).classList.add('hidden'));$('form').classList.remove('hidden');try{$('i-key').value=localStorage.getItem('alma-psi-key')||''}catch{}});
 $('bPrint').addEventListener('click',()=>{document.querySelectorAll('.audit tbody tr').forEach(tr=>tr.classList.remove('hidden'));const t=document.title;document.title=`Audit SEO ${cur?.inp.nom||''} - Alma Company`;print();document.title=t});
 const hist=()=>{const l=store.get();$('hist').innerHTML=l.length?l.map(x=>`<div><span><b>${esc(x.inp.nom)}</b><br><small>${esc(x.inp.act)} · ${esc(x.inp.ville)} · ${new Date(x.date).toLocaleDateString('fr-FR')}</small></span><span class="btns"><button type="button" data-o="${x.id}">Ouvrir</button><button type="button" data-x="${x.id}" aria-label="Supprimer">Supprimer</button></span></div>`).join(''):'<p class="hint">Aucun audit pour l\'instant.</p>'};
 $('bHist').addEventListener('click',()=>{hist();$('dHist').showModal()});
