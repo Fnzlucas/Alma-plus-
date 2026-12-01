@@ -286,25 +286,37 @@
     if (osmCache.has(key)) return osmCache.get(key);
     const p = (async () => {
       const q = '[out:json][timeout:20];nwr["name"][~"^(phone|contact:phone|website|contact:website)$"~"."](around:8000,' +
-        loc.lat() + ',' + loc.lng() + ');out tags 3000;';
+        loc.lat() + ',' + loc.lng() + ');out tags center 3000;';
       try {
         const d = await getJSON('https://overpass-api.de/api/interpreter', { method: 'POST', body: 'data=' + encodeURIComponent(q) });
         return (d.elements || []).map((e) => ({
           n: norm(e.tags.name), phone: e.tags.phone || e.tags['contact:phone'] || null,
           website: e.tags.website || e.tags['contact:website'] || null,
+          lat: e.lat != null ? e.lat : (e.center && e.center.lat), lon: e.lon != null ? e.lon : (e.center && e.center.lon),
         }));
       } catch (e) { return []; }
     })();
     osmCache.set(key, p);
     return p;
   }
-  function matchContact(list, names) {
+  const STOP = new Set(['sarl', 'sas', 'sasu', 'eurl', 'sa', 'sci', 'ets', 'etablissements', 'societe', 'ste', 'le', 'la', 'les', 'de', 'du', 'des', 'et', 'chez', 'au', 'aux', 'l', 'd', 'restaurant', 'garage', 'boulangerie', 'cafe', 'bar']);
+  const toks = (s) => norm(s).split(' ').filter((w) => w.length > 2 && !STOP.has(w));
+  function matchContact(list, names, loc) {
     const cands = names.map(norm).filter((n) => n.length > 2);
     for (const c of cands) {
       const hit = list.find((o) => o.n === c) || list.find((o) => o.n.length > 3 && (c.includes(o.n) || o.n.includes(c)));
       if (hit) return hit;
     }
-    return null;
+    if (!loc) return null;
+    const nameToks = new Set(names.flatMap(toks));
+    let best = null, bestD = Infinity;
+    for (const o of list) {
+      if (o.lat == null) continue;
+      const dd = distance(loc, new LatLng(o.lat, o.lon));
+      const shared = toks(o.n).some((w) => nameToks.has(w));
+      if ((shared && dd < 300) || dd < 12) { if (dd < bestD) { best = o; bestD = dd; } }
+    }
+    return best;
   }
 
   // ─── recherche d'établissements (API Recherche d'entreprises) ────────────
@@ -345,6 +357,8 @@
           let et = ets[0];
           if (geo) et = ets.find((e) => e.commune === geo.citycode) || ets.find((e) => (e.code_postal || '').slice(0, 2) === geo.postcode.slice(0, 2)) || et;
           if (!et || !et.siret || seen.has(et.siret)) continue;
+          if (et.statut_diffusion_etablissement && et.statut_diffusion_etablissement !== 'O') continue; // a demandé à ne pas être diffusé
+          if (/non-diffusible/i.test(et.adresse || '')) continue;
           const lat = parseFloat(et.latitude), lng = parseFloat(et.longitude);
           const loc = isFinite(lat) && isFinite(lng) ? new LatLng(lat, lng) : null;
           if (center && loc && distance(center, loc) > 40000) continue;
@@ -360,7 +374,7 @@
             _source: 'annuaire-entreprises', _siret: et.siret, _siren: r.siren, _naf: et.activite_principale,
             _date_creation: et.date_creation || r.date_creation, _dirigeants: (r.dirigeants || []).slice(0, 3).map((x) => [x.prenoms, x.nom].filter(Boolean).join(' ') || x.denomination).filter(Boolean),
             _names: [name, r.nom_complet, r.nom_raison_sociale, et.nom_commercial].filter(Boolean),
-            _osmCenter: center || loc,
+            _osmCenter: center || loc, _hasCoords: !!loc,
             url: 'https://annuaire-entreprises.data.gouv.fr/etablissement/' + et.siret,
           };
           placeStore.set(id, place);
@@ -388,7 +402,7 @@
       const p = placeStore.get(req && req.placeId);
       if (!p) { cb(null, 'NOT_FOUND'); return; }
       osmContacts(p._osmCenter).then((list) => {
-        const hit = matchContact(list, p._names);
+        const hit = matchContact(list, p._names, p._hasCoords ? p.geometry.location : null);
         const phone = hit && hit.phone ? hit.phone : null;
         cb(Object.assign({}, p, {
           formatted_phone_number: phone, international_phone_number: phone,
