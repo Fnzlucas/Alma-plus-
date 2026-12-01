@@ -269,8 +269,16 @@
     const p = (async () => {
       const q = '[out:json][timeout:20];nwr["name"][~"^(phone|contact:phone|website|contact:website)$"~"."](around:8000,' +
         loc.lat() + ',' + loc.lng() + ');out tags center 3000;';
+      const MIRRORS = ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter', 'https://maps.mail.ru/osm/tools/overpass/api/interpreter'];
+      let d = null;
+      for (const m of MIRRORS) {
+        const ctrl = new AbortController(); const to = setTimeout(() => ctrl.abort(), 10000);
+        try { d = await getJSON(m, { method: 'POST', body: 'data=' + encodeURIComponent(q), signal: ctrl.signal }); } catch (e) { d = null; }
+        clearTimeout(to);
+        if (d && d.elements) break;
+      }
+      if (!d || !d.elements) { osmCache.delete(key); return []; } // serveurs saturés : on réessaiera à la prochaine recherche
       try {
-        const d = await getJSON('https://overpass-api.de/api/interpreter', { method: 'POST', body: 'data=' + encodeURIComponent(q) });
         return (d.elements || []).map((e) => ({
           n: norm(e.tags.name), phone: e.tags.phone || e.tags['contact:phone'] || null,
           website: e.tags.website || e.tags['contact:website'] || null,
