@@ -2,7 +2,7 @@
   "rewrites": [
     {
       "source": "/audit",
-      "destination": "/public/audit-seo/index.html"
+      "destination": "/audit-seo/index.html"
     },
     {
       "source": "/dashboard",
